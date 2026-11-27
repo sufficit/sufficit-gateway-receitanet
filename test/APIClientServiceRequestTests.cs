@@ -205,6 +205,44 @@ public class APIClientServiceRequestTests
         Assert.Equal((int)TicketEnum.Maintenance, body.RootElement.GetProperty("ocorrenciatipo").GetInt32());
     }
 
+    [Theory]
+    [InlineData("text/html")]
+    [InlineData("application/json")]
+    public async Task Ticket_ReturnsControlledFailureForHtml404(string mediaType)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent("<html><body>Upstream error page</body></html>", Encoding.UTF8, mediaType)
+        });
+        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)));
+
+        var response = await client.Ticket(new TicketParameters { ContractId = 321, Reason = "Integration test" }, "test-token");
+
+        Assert.False(response.Success);
+        Assert.False(response.Status);
+        Assert.Equal(0, response.TicketId);
+        Assert.Equal("ReceitaNet ticket opening returned HTTP 404 (HTML)", response.Message);
+        Assert.Null(response.Exception);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task Ticket_PreservesStructuredProviderErrorOn404()
+    {
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent("""{"success":false,"status":false,"msg":"Contrato não localizado"}""",
+                Encoding.UTF8, "application/json")
+        });
+        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)));
+
+        var response = await client.Ticket(new TicketParameters { ContractId = 321, Reason = "Integration test" }, "test-token");
+
+        Assert.False(response.Success);
+        Assert.Equal("Contrato não localizado", response.Message);
+        Assert.Null(response.Exception);
+    }
+
     [Fact]
     public async Task Recording_SendsApplicationAndExplicitPayloadFieldsInBody()
     {

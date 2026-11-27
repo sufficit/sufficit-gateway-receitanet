@@ -55,14 +55,18 @@ namespace Sufficit.Gateway.ReceitaNet
             return await response.Content.ReadFromJsonAsync<IEnumerable<T>>(jsonOptions, cancellationToken) ?? Array.Empty<T>();
         }
 
-        protected async Task<T> Request<T>(HttpRequestMessage message, CancellationToken cancellationToken, bool readNotFoundBody = true, string? notFoundMessage = null, bool readBadRequestBody = false, string? badRequestMessage = null) where T : Response, new()
+        protected async Task<T> Request<T>(HttpRequestMessage message, CancellationToken cancellationToken, bool readNotFoundBody = true, string? notFoundMessage = null, bool readBadRequestBody = false, string? badRequestMessage = null, string? htmlNotFoundMessage = null) where T : Response, new()
         {
             using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 if (readNotFoundBody)
                 {
-                    var notFoundBody = await TryReadResponse<T>(response, cancellationToken);
+                    if (htmlNotFoundMessage != null &&
+                        string.Equals(response.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+                        return new T() { Success = false, Message = htmlNotFoundMessage };
+
+                    var notFoundBody = await TryReadResponse<T>(response, cancellationToken, htmlNotFoundMessage);
                     if (notFoundBody != null) return notFoundBody;
                 }
 
@@ -98,7 +102,7 @@ namespace Sufficit.Gateway.ReceitaNet
             await response.EnsureSuccess();
         }
 
-        private async Task<T?> TryReadResponse<T>(HttpResponseMessage response, CancellationToken cancellationToken) where T : Response, new()
+        private async Task<T?> TryReadResponse<T>(HttpResponseMessage response, CancellationToken cancellationToken, string? htmlMessage = null) where T : Response, new()
         {
             // Read the body as string first (stream can only be consumed once)
             string? text = null;
@@ -120,6 +124,8 @@ namespace Sufficit.Gateway.ReceitaNet
 
             // Remove leading/trailing whitespace to improve chances of successful JSON parsing
             text = text.Trim();
+            if (htmlMessage != null && LooksLikeHtml(text))
+                return new T() { Success = false, Message = htmlMessage };
 
             // Try to parse as JSON
             try

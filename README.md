@@ -109,6 +109,15 @@ The suite includes:
 Mutating tests stay disabled by default through `ReceitaNet:AllowSideEffects = false`.
 Only enable them when you explicitly want to execute real notification, ticket, or recording operations.
 
+To run only the ticket-opening checks, configure `ReceitaNet:Token`, a test
+`ReceitaNet:ContractId` and a unique `ReceitaNet:TicketReason`. The successful
+test creates one ticket and reports its `idSuporte`.
+
+```bash
+ReceitaNet__AllowTicketCreation=true dotnet test test/Sufficit.Gateway.ReceitaNet.IntegrationTests.csproj \
+  -c Release --filter FullyQualifiedName~TicketOnly_
+```
+
 ## License
 
 This repository is distributed under the license shipped in [license](license).

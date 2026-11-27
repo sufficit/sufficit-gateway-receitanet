@@ -13,6 +13,7 @@ internal sealed class IntegrationTestSettings
     public int? ContractId { get; set; }
 
     public bool AllowSideEffects { get; set; }
+    public bool AllowTicketCreation { get; set; }
 
     public TicketEnum TicketKind { get; set; } = TicketEnum.Maintenance;
 

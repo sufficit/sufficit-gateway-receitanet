@@ -143,6 +143,51 @@ public class ReceitaNetGatewayIntegrationTests
     }
 
     [Fact]
+    public async Task TicketOnly_OpensTicketOnConfiguredTestContract()
+    {
+        if (!_settings.AllowTicketCreation)
+            return;
+
+        Assert.True(_settings.HasToken && _settings.ContractId is > 0 &&
+            !string.IsNullOrWhiteSpace(_settings.TicketReason),
+            "Configure a token, a test contract ID and a test reason before enabling ticket creation.");
+
+        var response = await _client.Ticket(new Parameters.TicketParameters
+        {
+            ContractId = _settings.ContractId,
+            Contact = _settings.Phone,
+            Kind = _settings.TicketKind,
+            Reason = _settings.TicketReason
+        }, _settings.Token!);
+
+        _output.WriteLine($"Ticket result: success={response.Success}, accepted={response.Status}, " +
+            $"idPresent={response.TicketId > 0}, html404={response.Message == "ReceitaNet ticket opening returned HTTP 404 (HTML)"}.");
+        Assert.True(response.Success && response.Status && response.TicketId > 0,
+            "ReceitaNet did not confirm creation of the test ticket.");
+        _output.WriteLine($"Test ticket opened. idSuporte={response.TicketId}.");
+    }
+
+    [Fact]
+    public async Task TicketOnly_RejectsInvalidContractWithControlled404()
+    {
+        if (!_settings.AllowTicketCreation)
+            return;
+
+        Assert.True(_settings.HasToken, "Configure a ReceitaNet token for the live ticket probe.");
+        var response = await _client.Ticket(new Parameters.TicketParameters
+        {
+            ContractId = -1,
+            Kind = TicketEnum.Maintenance,
+            Reason = "Integration test with an invalid synthetic contract"
+        }, _settings.Token!);
+
+        Assert.False(response.Success);
+        Assert.Equal(0, response.TicketId);
+        Assert.Equal("ReceitaNet ticket opening returned HTTP 404 (HTML)", response.Message);
+        Assert.Null(response.Exception);
+    }
+
+    [Fact]
     public async Task TicketAndRecording_RunWhenSideEffectsAreEnabled()
     {
         var contractId = await ResolveContractIdAsync();

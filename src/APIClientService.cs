@@ -172,7 +172,8 @@ namespace Sufficit.Gateway.ReceitaNet
             var uri = new Uri($"abertura-chamado?{query}", UriKind.Relative);
             var message = new HttpRequestMessage(HttpMethod.Post, uri);
             message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<TicketResponse>(message, cancellationToken);
+            return Request<TicketResponse>(message, cancellationToken,
+                htmlNotFoundMessage: "ReceitaNet ticket opening returned HTTP 404 (HTML)");
         }
 
         /// <summary>
