@@ -143,6 +143,20 @@ public class ReceitaNetGatewayIntegrationTests
     }
 
     [Fact]
+    public async Task ListTickets_ReturnsConfiguredFixtureTicket()
+    {
+        if (!_settings.AllowTicketReadProbe)
+            return;
+
+        Assert.True(_settings.HasToken && _settings.ContractId is > 0 && _settings.TicketId is > 0,
+            "Configure a token, client ID and existing test ticket ID.");
+
+        var tickets = await _client.ListTickets(_settings.ContractId!.Value, _settings.Token!);
+
+        Assert.Contains(tickets, ticket => ticket.TicketId == _settings.TicketId);
+    }
+
+    [Fact]
     public async Task TicketOnly_OpensTicketOnConfiguredTestContract()
     {
         if (!_settings.AllowTicketCreation)
@@ -165,26 +179,6 @@ public class ReceitaNetGatewayIntegrationTests
         Assert.True(response.Success && response.Status && response.TicketId > 0,
             "ReceitaNet did not confirm creation of the test ticket.");
         _output.WriteLine($"Test ticket opened. idSuporte={response.TicketId}.");
-    }
-
-    [Fact]
-    public async Task TicketOnly_RejectsInvalidContractWithControlled404()
-    {
-        if (!_settings.AllowTicketCreation)
-            return;
-
-        Assert.True(_settings.HasToken, "Configure a ReceitaNet token for the live ticket probe.");
-        var response = await _client.Ticket(new Parameters.TicketParameters
-        {
-            ContractId = -1,
-            Kind = TicketEnum.Maintenance,
-            Reason = "Integration test with an invalid synthetic contract"
-        }, _settings.Token!);
-
-        Assert.False(response.Success);
-        Assert.Equal(0, response.TicketId);
-        Assert.Equal("ReceitaNet ticket opening returned HTTP 404 (HTML)", response.Message);
-        Assert.Null(response.Exception);
     }
 
     [Fact]

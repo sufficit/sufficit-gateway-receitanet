@@ -90,6 +90,7 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
                         ContractId = request.ContractId,
                         Contact = request.Contact,
                         Channel = request.Channel,
+                        Destination = request.Destination,
                     };
 
                     return await client.ChargeNotification(parameters, token, cancellationToken);
@@ -117,6 +118,7 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
                         Contact = request.Contact,
                         Kind = request.Kind,
                         Reason = request.Reason,
+                        SubtypeId = request.SubtypeId,
                     };
 
                     return await client.Ticket(parameters, token, cancellationToken);
@@ -133,6 +135,7 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
                         Recording = request.Recording,
                         Extension = request.Extension,
                         Finalize = request.Finalize,
+                        ClosingReason = request.ClosingReason,
                     };
 
                     return await client.Recording(parameters, token, cancellationToken);

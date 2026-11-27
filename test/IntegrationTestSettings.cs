@@ -14,6 +14,7 @@ internal sealed class IntegrationTestSettings
 
     public bool AllowSideEffects { get; set; }
     public bool AllowTicketCreation { get; set; }
+    public bool AllowTicketReadProbe { get; set; }
 
     public TicketEnum TicketKind { get; set; } = TicketEnum.Maintenance;
 

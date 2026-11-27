@@ -21,6 +21,12 @@ namespace Sufficit.Gateway.ReceitaNet.Responses
         [JsonPropertyName("msg")]
         public string? Message { get; set; }
 
+        [JsonPropertyName("message")]
+        public string? ProviderMessage
+        {
+            set => Message ??= value;
+        }
+
         /// <summary>
         ///     Internal exception control
         /// </summary>

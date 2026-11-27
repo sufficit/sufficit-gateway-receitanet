@@ -33,7 +33,9 @@ namespace Sufficit.Gateway.ReceitaNet
 
         public static HttpClient Configure(this HttpClient source, GatewayOptions options)
         {
-            source.BaseAddress = new Uri(options.BaseUrl);
+            var address = new UriBuilder(new Uri(options.BaseUrl, UriKind.Absolute));
+            address.Path = address.Path.TrimEnd('/') + "/";
+            source.BaseAddress = address.Uri;
 
             if (options.TimeOut.HasValue)
                 source.Timeout = TimeSpan.FromSeconds(options.TimeOut.Value);

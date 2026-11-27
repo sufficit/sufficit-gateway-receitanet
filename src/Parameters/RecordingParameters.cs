@@ -20,6 +20,7 @@ namespace Sufficit.Gateway.ReceitaNet.Parameters
 
         [JsonPropertyName("ramal")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull | JsonIgnoreCondition.WhenWritingDefault)]
+        [JsonNumberHandling(JsonNumberHandling.WriteAsString)]
         public int? Extension { get; set; }
 
         /// <summary>
@@ -28,5 +29,9 @@ namespace Sufficit.Gateway.ReceitaNet.Parameters
         [JsonPropertyName("is_finalizar")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? Finalize { get; set; }
+
+        [JsonPropertyName("motivo")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ClosingReason { get; set; }
     }
 }

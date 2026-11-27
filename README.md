@@ -12,15 +12,15 @@
 `Sufficit.Gateway.ReceitaNet` is a .NET client library for the official ReceitaNet URA API.
 It wraps the main provider operations used by Sufficit integrations, including customer lookup, connection status checks, billing notifications, payment notifications, ticket creation, and recording updates.
 
-The package keeps the ReceitaNet token explicit per request, because the external API expects the token in the query string instead of using Bearer authentication.
+The gateway sends `app` and the per-request ReceitaNet `token` in the JSON body as specified by the [official URA API 1.2.0](https://www.receitanet.net/api/ura/).
 
 ## Features
 
 - Customer lookup by contract, phone, or CPF/CNPJ
 - Connection status queries
-- Billing notification by email or SMS
+- Billing notification by email, SMS or WhatsApp
 - Payment notification requests
-- Ticket creation for support flows
+- Ticket creation and open-ticket lookup for support flows
 - Ticket recording update requests
 - Support for `contratos` returned as either a single object or an array
 - Request contract tests and optional live integration tests
@@ -87,6 +87,7 @@ Main operations exposed by the package:
 - `ChargeNotification(...)`
 - `PaymentNotification(...)`
 - `Ticket(...)`
+- `ListTickets(...)`
 - `Recording(...)`
 
 ## Tests
@@ -130,7 +131,8 @@ This repository is distributed under the license shipped in [license](license).
 ## Related
 
 - Official ReceitaNet API documentation: https://www.receitanet.net/api/ura/
-- Official ReceitaNet OpenAPI: https://www.receitanet.net/api/ura/openapi.yaml
+- [Official ReceitaNet OpenAPI](https://www.receitanet.net/api/ura/openapi.yaml)
+- [Local OpenAPI 1.2.0](docs/openapi-1.2.0.yaml), with example tokens replaced by placeholders
 - Repository: https://github.com/sufficit/sufficit-gateway-receitanet
 
 

@@ -3,6 +3,8 @@ using Microsoft.Extensions.Options;
 using Sufficit.Gateway.ReceitaNet.Parameters;
 using Sufficit.Gateway.ReceitaNet.Responses;
 using System;
+using System.Collections.Generic;
+using System.Text.Json;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
@@ -21,73 +23,45 @@ namespace Sufficit.Gateway.ReceitaNet
             logger.LogTrace("Sufficit ReceitaNet Gateway API Client Service instantiated with base address: {baseurl}", options.BaseUrl);
         }
 
-        public Task<ContractResponse> GetContract(GetContractParameters parameters, string token, CancellationToken cancellationToken = default)
+        public async Task<ContractResponse> GetContract(GetContractParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
-
             logger.LogTrace("get client by contract: {contract}, document: {document}, phone: {phone}", 
                 parameters.ContractId, 
                 parameters.Document,
                 parameters.Phone);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"clientes?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<ContractResponse>(message, cancellationToken);
+            using var message = CreateRequest("clientes", parameters, token);
+            return await Request<ContractResponse>(message, cancellationToken);
         }
 
-        public Task<NotifyResponse> PaymentNotification(ContractAndContactParameters parameters, string token, CancellationToken cancellationToken = default)
+        public async Task<NotifyResponse> PaymentNotification(ContractAndContactParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
-
             logger.LogTrace("payment notification by contract: {contract}, contact: {contact}", 
                 parameters.ContractId, 
                 parameters.Contact);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"notificacao-pagamento?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<NotifyResponse>(message, cancellationToken);
+            using var message = CreateRequest("notificacao-pagamento", parameters, token);
+            return await Request<NotifyResponse>(message, cancellationToken);
         }
 
-        public Task<ChargeResponse> ChargeNotification(ChargeNotificationParameters parameters, string token, CancellationToken cancellationToken = default)
+        public async Task<ChargeResponse> ChargeNotification(ChargeNotificationParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
-
             logger.LogTrace("charge notification by contract: {contract}, contact: {contact}, channel: {channel}", 
                 parameters.ContractId,
                 parameters.Contact,
                 parameters.Channel);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"boletos?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<ChargeResponse>(message, cancellationToken, readBadRequestBody: true, badRequestMessage: "bad request");
+            using var message = CreateRequest("boletos", parameters, token);
+            return await Request<ChargeResponse>(message, cancellationToken, readBadRequestBody: true, badRequestMessage: "bad request");
         }
 
         public async Task<ConnectionStatusResponse> GetConnectionStatus(ContractAndContactParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
-
             logger.LogTrace("get connection status by contract: {contract}, contact: {contact}", 
                 parameters.ContractId, 
                 parameters.Contact);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"verificar-acesso?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
+            using var message = CreateRequest("verificar-acesso", parameters, token);
 
             ConnectionStatusResponse? result = null;
             try
@@ -156,9 +130,12 @@ namespace Sufficit.Gateway.ReceitaNet
         /// <summary>
         /// Open a ticket
         /// </summary>
-        public Task<TicketResponse> Ticket(TicketParameters parameters, string token, CancellationToken cancellationToken = default)
+        public async Task<TicketResponse> Ticket(TicketParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
+            if (parameters.ContractId.GetValueOrDefault() <= 0)
+                throw new ArgumentException("A positive contract ID is required to open a ticket.", nameof(parameters));
+            if (string.IsNullOrWhiteSpace(parameters.Reason))
+                throw new ArgumentException("A reason is required to open a ticket.", nameof(parameters));
 
             logger.LogTrace("open ticket by contract: {contract}, contact: {contact}, kind: {kind}, reason: {reason}", 
                 parameters.ContractId,
@@ -166,42 +143,49 @@ namespace Sufficit.Gateway.ReceitaNet
                 parameters.Kind,
                 parameters.Reason);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"abertura-chamado?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<TicketResponse>(message, cancellationToken,
+            using var message = CreateRequest("abertura-chamado", parameters, token);
+            return await Request<TicketResponse>(message, cancellationToken,
                 htmlNotFoundMessage: "ReceitaNet ticket opening returned HTTP 404 (HTML)");
         }
 
         /// <summary>
         /// Update a recording for a ticket
         /// </summary>
-        public Task<RecordingResponse> Recording(RecordingParameters parameters, string token, CancellationToken cancellationToken = default)
+        public async Task<RecordingResponse> Recording(RecordingParameters parameters, string token, CancellationToken cancellationToken = default)
         {
-            Prepare(parameters);
-
             logger.LogTrace("update ticket recording by ticket: {ticket}, extension: {extension}, recording: {recording}, finalize: {finalize}", 
                 parameters.TicketId,
                 parameters.Extension,
                 parameters.Recording,
                 parameters.Finalize);
 
-            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            query["token"] = token;
-
-            var uri = new Uri($"chamado-gravacao?{query}", UriKind.Relative);
-            var message = new HttpRequestMessage(HttpMethod.Post, uri);
-            message.Content = JsonContent.Create(parameters, null, jsonOptions);
-            return Request<RecordingResponse>(message, cancellationToken);
+            using var message = CreateRequest("chamado-gravacao", parameters, token);
+            return await Request<RecordingResponse>(message, cancellationToken);
         }
 
-        private static T Prepare<T>(T parameters) where T : RequestParameters
+        public async Task<IEnumerable<OpenTicket>> ListTickets(int clientId, string token, CancellationToken cancellationToken = default)
         {
-            parameters.Application ??= APPLICATION;
-            return parameters;
+            if (clientId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(clientId));
+
+            using var message = CreateRequest("chamados", new { idCliente = clientId }, token);
+            return await RequestMany<OpenTicket>(message, cancellationToken);
+        }
+
+        private HttpRequestMessage CreateRequest<T>(string route, T parameters, string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                throw new ArgumentException("A ReceitaNet token is required.", nameof(token));
+
+            var body = JsonSerializer.SerializeToNode(parameters, jsonOptions)!.AsObject();
+            if (body["app"] == null)
+                body["app"] = APPLICATION;
+            body["token"] = token;
+
+            return new HttpRequestMessage(HttpMethod.Post, new Uri(route, UriKind.Relative))
+            {
+                Content = JsonContent.Create(body, options: jsonOptions)
+            };
         }
     }
 }

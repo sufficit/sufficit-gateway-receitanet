@@ -18,11 +18,12 @@ public class APIClientServiceRequestTests
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
-        Assert.Equal("https://example.test/api/novo/ura/clientes?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/clientes", request.RequestUri);
         Assert.DoesNotContain("app=", request.RequestUri, StringComparison.OrdinalIgnoreCase);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
         Assert.Equal("12345678901", body.RootElement.GetProperty("cpfcnpj").GetString());
         Assert.False(body.RootElement.TryGetProperty("contrato", out _));
     }
@@ -41,10 +42,11 @@ public class APIClientServiceRequestTests
 
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://example.test/api/novo/ura/verificar-acesso?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/verificar-acesso", request.RequestUri);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
         Assert.Equal(321, body.RootElement.GetProperty("contrato").GetInt32());
         Assert.Equal("21999999999", body.RootElement.GetProperty("uracontato").GetString());
     }
@@ -120,16 +122,19 @@ public class APIClientServiceRequestTests
         {
             ContractId = 321,
             Contact = "21999999999",
-            Channel = NotificationChannel.email
+            Channel = NotificationChannel.sms,
+            Destination = ChargeDestination.contato
         }, "token-123");
 
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://example.test/api/novo/ura/boletos?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/boletos", request.RequestUri);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
-        Assert.Equal("email", body.RootElement.GetProperty("tipo").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
+        Assert.Equal("sms", body.RootElement.GetProperty("tipo").GetString());
+        Assert.Equal("contato", body.RootElement.GetProperty("destino").GetString());
         Assert.Equal(321, body.RootElement.GetProperty("contrato").GetInt32());
         Assert.Equal("21999999999", body.RootElement.GetProperty("uracontato").GetString());
     }
@@ -170,11 +175,12 @@ public class APIClientServiceRequestTests
 
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://example.test/api/novo/ura/notificacao-pagamento?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/notificacao-pagamento", request.RequestUri);
         Assert.DoesNotContain("app=", request.RequestUri, StringComparison.OrdinalIgnoreCase);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
         Assert.Equal(321, body.RootElement.GetProperty("contrato").GetInt32());
         Assert.Equal("21999999999", body.RootElement.GetProperty("uracontato").GetString());
     }
@@ -183,25 +189,29 @@ public class APIClientServiceRequestTests
     public async Task Ticket_SendsApplicationAndBusinessFieldsInBody()
     {
         var handler = new RecordingHttpMessageHandler(_ => RecordingHttpMessageHandler.Json(SamplePayloads.Ticket));
-        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)));
+        using var auth = new ProtectedApiQueryTokenHandler { InnerHandler = handler };
+        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(auth, false)));
 
         var response = await client.Ticket(new TicketParameters()
         {
             ContractId = 321,
             Contact = "21999999999",
             Kind = TicketEnum.Maintenance,
-            Reason = "Integration test"
+            Reason = "Integration test",
+            SubtypeId = 10
         }, "token-123");
 
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://example.test/api/novo/ura/abertura-chamado?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/abertura-chamado", request.RequestUri);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
         Assert.Equal(321, body.RootElement.GetProperty("contrato").GetInt32());
         Assert.Equal("21999999999", body.RootElement.GetProperty("uracontato").GetString());
         Assert.Equal("Integration test", body.RootElement.GetProperty("motivoos").GetString());
+        Assert.Equal(10, body.RootElement.GetProperty("subtipo_id").GetInt32());
         Assert.Equal((int)TicketEnum.Maintenance, body.RootElement.GetProperty("ocorrenciatipo").GetInt32());
     }
 
@@ -226,12 +236,14 @@ public class APIClientServiceRequestTests
         Assert.Single(handler.Requests);
     }
 
-    [Fact]
-    public async Task Ticket_PreservesStructuredProviderErrorOn404()
+    [Theory]
+    [InlineData("msg")]
+    [InlineData("message")]
+    public async Task Ticket_PreservesStructuredProviderErrorOn404(string field)
     {
         var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)
         {
-            Content = new StringContent("""{"success":false,"status":false,"msg":"Contrato não localizado"}""",
+            Content = new StringContent($$"""{"success":false,"status":false,"{{field}}":"Contrato não localizado"}""",
                 Encoding.UTF8, "application/json")
         });
         var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)));
@@ -241,6 +253,47 @@ public class APIClientServiceRequestTests
         Assert.False(response.Success);
         Assert.Equal("Contrato não localizado", response.Message);
         Assert.Null(response.Exception);
+    }
+
+    [Theory]
+    [InlineData(null, "Test")]
+    [InlineData(-1, "Test")]
+    [InlineData(321, " ")]
+    public async Task Ticket_RejectsMissingRequiredFieldsBeforeSending(int? contract, string reason)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => RecordingHttpMessageHandler.Json(SamplePayloads.Ticket));
+        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.Ticket(new TicketParameters
+        {
+            ContractId = contract,
+            Reason = reason
+        }, "token-123"));
+
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task ListTickets_UsesClientIdAndReadsAnArray()
+    {
+        var handler = new RecordingHttpMessageHandler(_ => RecordingHttpMessageHandler.Json(
+            """[{"idSuporte":12345,"numero":6789,"tipo":1,"protocolo":20260630134500,"subtipo_id":10}]"""));
+        var client = ReceitaNetTestClientFactory.Create(new StaticHttpClientFactory(() => new HttpClient(handler, false)),
+            new GatewayOptions { BaseUrl = "https://example.test/api/novo/ura" });
+
+        var ticket = Assert.Single(await client.ListTickets(321, "token-123"));
+
+        Assert.Equal(12345, ticket.TicketId);
+        Assert.Equal(6789, ticket.Number);
+        Assert.Equal(20260630134500L, ticket.Protocol);
+        Assert.Equal(10, ticket.SubtypeId);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("https://example.test/api/novo/ura/chamados", request.RequestUri);
+        using var body = JsonDocument.Parse(request.Body!);
+        Assert.Equal("ura", body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
+        Assert.Equal(321, body.RootElement.GetProperty("idCliente").GetInt32());
     }
 
     [Fact]
@@ -254,18 +307,21 @@ public class APIClientServiceRequestTests
             TicketId = 9876,
             Recording = "https://example.test/test.wav",
             Extension = 1000,
-            Finalize = false
+            Finalize = false,
+            ClosingReason = "Integration test complete"
         }, "token-123");
 
         Assert.True(response.Success);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://example.test/api/novo/ura/chamado-gravacao?token=token-123", request.RequestUri);
+        Assert.Equal("https://example.test/api/novo/ura/chamado-gravacao", request.RequestUri);
 
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(APIClientService.APPLICATION, body.RootElement.GetProperty("app").GetString());
+        Assert.Equal("token-123", body.RootElement.GetProperty("token").GetString());
         Assert.Equal(9876, body.RootElement.GetProperty("idSuporte").GetInt32());
         Assert.Equal("https://example.test/test.wav", body.RootElement.GetProperty("urlgravacao").GetString());
-        Assert.Equal(1000, body.RootElement.GetProperty("ramal").GetInt32());
+        Assert.Equal("1000", body.RootElement.GetProperty("ramal").GetString());
+        Assert.Equal("Integration test complete", body.RootElement.GetProperty("motivo").GetString());
         Assert.False(body.RootElement.GetProperty("is_finalizar").GetBoolean());
     }
 }

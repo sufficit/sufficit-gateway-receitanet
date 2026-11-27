@@ -1,5 +1,6 @@
 #if NET7_0_OR_GREATER
 using System.ComponentModel;
+using Sufficit.Gateway.ReceitaNet.Parameters;
 
 namespace Sufficit.Gateway.ReceitaNet.MCP
 {
@@ -44,6 +45,9 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
         [Description("Notification channel used by ReceitaNet, for example sms or whatsapp.")]
         public NotificationChannel Channel { get; set; }
 
+        [Description("Optional billing destination. Use contato for the supplied phone on SMS or WhatsApp.")]
+        public ChargeDestination? Destination { get; set; }
+
         [Description("Optional contact phone forwarded to ReceitaNet as uracontato.")]
         public string? Contact { get; set; }
     }
@@ -74,6 +78,9 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
         [Description("Ticket kind enum value accepted by ReceitaNet.")]
         public TicketEnum Kind { get; set; }
 
+        [Description("Optional work-order subtype ID for the authenticated company and ticket kind.")]
+        public int? SubtypeId { get; set; }
+
         [Description("Optional contact phone forwarded to ReceitaNet as uracontato.")]
         public string? Contact { get; set; }
     }
@@ -94,6 +101,9 @@ namespace Sufficit.Gateway.ReceitaNet.MCP
 
         [Description("Optional flag to request finalization of the ticket after attaching the recording.")]
         public bool? Finalize { get; set; }
+
+        [Description("Optional closing reason when finalizing the ticket.")]
+        public string? ClosingReason { get; set; }
     }
 }
 #endif
